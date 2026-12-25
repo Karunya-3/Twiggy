@@ -1,0 +1,84 @@
+"""Authenticated Genie AI agent chat and conversation history routes."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+from pymongo.asynchronous.database import AsyncDatabase
+
+from agent.agent import GenieAgent
+from agent.conversation_manager import ConversationManager
+from agent.gemini_client import GeminiClient
+from agent.response_formatter import format_sse_event
+from agent.tool_executor import MCPToolExecutor
+from app.api.deps import AuthenticatedContext, get_auth_context, get_db
+
+router = APIRouter(prefix="/api/agent", tags=["agent"])
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=2000)
+    conversation_id: str | None = Field(default=None, max_length=128)
+
+
+def get_genie_agent(db: AsyncDatabase = Depends(get_db)) -> GenieAgent:
+    return GenieAgent(
+        gemini_client=GeminiClient(),
+        conversation_manager=ConversationManager(db),
+        tool_executor=MCPToolExecutor(),
+    )
+
+
+@router.post("/chat")
+async def chat_stream(
+    payload: ChatRequest,
+    ctx: AuthenticatedContext = Depends(get_auth_context),
+    agent: GenieAgent = Depends(get_genie_agent),
+) -> StreamingResponse:
+    """Stream Genie agent events (SSE) for an authenticated user turn."""
+    # Extract raw token from request? Wait: AuthenticatedContext doesn't store raw token;
+    # let's pass it via a small helper or store it on AuthenticatedContext?
+    # Even cleaner: let's add token to AuthenticatedContext in deps.py, or pass empty?
+    # Wait: MCPToolExecutor needs the user's Bearer token! Let's add `token: str` to AuthenticatedContext.
+    async def event_generator():
+        async for event in agent.run_turn_stream(
+            user=ctx.user,
+            token=ctx.token,
+            user_message=payload.message,
+            conversation_id=payload.conversation_id,
+        ):
+            yield format_sse_event(event)
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
+@router.get("/conversations")
+async def list_conversations(
+    ctx: AuthenticatedContext = Depends(get_auth_context),
+    db: AsyncDatabase = Depends(get_db),
+) -> dict[str, Any]:
+    docs = await ConversationManager(db).list_conversations(ctx.user["user_id"])
+    for d in docs:
+        d.pop("_id", None)
+    return {"items": docs}
+
+
+@router.get("/conversations/{conversation_id}")
+async def get_conversation(
+    conversation_id: str,
+    ctx: AuthenticatedContext = Depends(get_auth_context),
+    db: AsyncDatabase = Depends(get_db),
+) -> dict[str, Any]:
+    doc = await ConversationManager(db).get_conversation(
+        ctx.user["user_id"], conversation_id
+    )
+    if doc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found.",
+        )
+    doc.pop("_id", None)
+    return doc

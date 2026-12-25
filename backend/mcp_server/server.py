@@ -7,6 +7,7 @@ Run from backend/:
 from __future__ import annotations
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
@@ -78,10 +79,17 @@ def create_mcp_app():
     setup_logging(settings.ENVIRONMENT)
 
     mcp = create_mcp_server()
+    is_prod = settings.ENVIRONMENT.lower() == "production"
+    transport_sec = (
+        TransportSecuritySettings(enable_dns_rebinding_protection=False)
+        if is_prod
+        else None
+    )
     starlette_app = mcp.streamable_http_app(
         streamable_http_path="/mcp",
         stateless_http=False,
         json_response=False,
+        transport_security=transport_sec,
     )
 
     starlette_app.add_middleware(MCPBearerAuthMiddleware)

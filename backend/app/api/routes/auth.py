@@ -24,12 +24,13 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 def _set_auth_cookie(response: Response, token: str) -> None:
     settings = get_settings()
+    is_prod = settings.ENVIRONMENT.lower() == "production"
     response.set_cookie(
         key="twiggy_access_token",
         value=token,
         httponly=True,
-        secure=(settings.ENVIRONMENT.lower() == "production"),
-        samesite="lax",
+        secure=is_prod,
+        samesite="none" if is_prod else "lax",
         max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         path="/",
     )
@@ -64,7 +65,13 @@ async def logout(
     service: AuthService = Depends(get_auth_service),
 ) -> LogoutResponse:
     await service.logout(ctx.jti, ctx.user["user_id"], ctx.exp)
-    response.delete_cookie(key="twiggy_access_token", path="/")
+    is_prod = get_settings().ENVIRONMENT.lower() == "production"
+    response.delete_cookie(
+        key="twiggy_access_token",
+        path="/",
+        secure=is_prod,
+        samesite="none" if is_prod else "lax",
+    )
     return LogoutResponse(detail="Successfully logged out.")
 
 

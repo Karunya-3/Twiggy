@@ -330,6 +330,27 @@ def test_unauthorized_access_blocked(test_env) -> None:
     assert client.get("/api/orders").status_code == 401
 
 
+def test_register_weak_password_returns_422_not_500(test_env) -> None:
+    client, _db = test_env
+    resp = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Test",
+            "email": "weakpass@example.com",
+            "password": "lowercase1",
+            "address": "",
+            "city": "Bengaluru",
+            "diet": "veg",
+            "allergens": [],
+            "default_budget": 500,
+        },
+    )
+    assert resp.status_code == 422, resp.text
+    body = resp.json()
+    assert body["detail"] == "Validation error"
+    assert any("uppercase" in str(err.get("msg", "")).lower() for err in body["errors"])
+
+
 def test_auth_register_login_profile_and_logout_revocation(test_env) -> None:
     client, _db = test_env
     token = _register_user(client, email="alice@example.com")

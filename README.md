@@ -194,3 +194,42 @@ Latest observed results ([backend/evals/results/latest_report.md](backend/evals/
 - **Latency:** `19,777.7 ms` avg / `19,005.9 ms` median / `52,150.7 ms` P95
 - **Gemini Token Usage:** `513,032` total (`508,695` prompt / `4,337` output)
 
+---
+
+## 6. Test Logins & Evaluation Access
+
+- **Browser Registration:** Open `/register` (locally `http://localhost:5173/register` or live `https://twiggy-theta.vercel.app/register`) to create a fresh account with custom diet, allergen, budget, and city/GPS settings.
+- **Isolated Evaluation Token (Non-Production / Eval Mode):**
+  ```powershell
+  curl -X POST http://localhost:8000/api/eval/token `
+    -H "Content-Type: application/json" `
+    -d '{"diet":"veg","allergens":["peanuts"],"city":"Hyderabad","budget":500}'
+  ```
+  Returns a signed Bearer JWT for a fresh isolated `eval_<id>` user that works with both the FastAPI backend and `/mcp`.
+
+---
+
+## 7. Feature Status
+
+| Stage / Feature | Status | Notes |
+| :--- | :--- | :--- |
+| Dataset Inspection, Normalization & Idempotent Import | Complete | `120` restaurants, `3,000` dishes, `40` intents in MongoDB Atlas |
+| Auth (Argon2id, JWT, `HttpOnly` Cookie, Revocation, Eval Token) | Complete | Supports both browser cookies and Bearer tokens |
+| Deterministic Safety Service & Allergen Tri-State | Complete | Blocks known allergens and `unknown` allergen metadata |
+| Haversine Delivery ETA + City Defaults + Browser GPS | Complete | `ETA = prep_minutes + travel_minutes` |
+| Multi-Item Cart & Atomic Single-Use Confirmations | Complete | SHA-256 hashed confirmations, invalidated on cart change |
+| Order Lifecycle & Idempotent Simulator | Complete | `PLACED` → `ACCEPTED` → `PREPARING` → `OUT_FOR_DELIVERY` → `DELIVERED` / `CANCELLED` |
+| Remote MCP Server (`/mcp`, Streamable HTTP, 8 Tools) | Complete | Verified with `mcp` SDK client & Bearer auth |
+| Gemini Genie Agent (SSE Streaming, Tool Trace, Guardrails) | Complete | Uses `gemini-3.5-flash-lite` via `google-genai` |
+| React + Vite Frontend (Vercel) | Complete | Live at `https://twiggy-theta.vercel.app` |
+| Automated Evaluation Framework (25 Scenarios) | Complete | `92.0%` task success, `0` safety/constraint violations |
+
+---
+
+## 8. AI Usage Log
+
+- **Runtime AI Model:** Google Gemini (`gemini-3.5-flash-lite`, Free Tier via Google AI Studio) used inside `backend/agent/` for natural-language understanding, multi-turn conversation, and MCP tool selection.
+- **Measured Evaluation Usage (25 real scenarios):** `513,032` total tokens (`508,695` prompt, `4,337` output), `$0.00` monetary charge.
+- **Development Assistance:** Built and verified with AI coding assistance (architecture scaffolding, FastAPI/React/MCP implementation, pytest test suite, and documentation); all generated code was validated via `pytest` (`26 passed`), `vite build`, and live end-to-end evaluation runs.
+
+

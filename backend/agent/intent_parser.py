@@ -9,10 +9,10 @@ from typing import Any
 from app.schemas.auth import normalize_allergen_list
 
 DIET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("jain", re.compile(r"\bjain\b", re.IGNORECASE)),
-    ("eggetarian", re.compile(r"\beggetarian\b", re.IGNORECASE)),
-    ("veg", re.compile(r"\b(veg|vegetarian)\b", re.IGNORECASE)),
-    ("nonveg", re.compile(r"\b(non-?veg|non vegetarian|chicken|mutton|fish|prawn)\b", re.IGNORECASE)),
+    ("jain", re.compile(r"\b(jain|bina pyaaz|bina lahsun)\b", re.IGNORECASE)),
+    ("eggetarian", re.compile(r"\b(eggetarian|anda)\b", re.IGNORECASE)),
+    ("veg", re.compile(r"\b(veg|vegetarian|shakahari)\b", re.IGNORECASE)),
+    ("nonveg", re.compile(r"\b(non-?veg|non vegetarian|chicken|mutton|fish|prawn|murgh|gosht)\b", re.IGNORECASE)),
 )
 
 CUISINES = (
@@ -37,7 +37,7 @@ ALLERGEN_MENTION_PATTERNS: dict[str, re.Pattern[str]] = {
 }
 
 EXPLICIT_APPROVAL_RE = re.compile(
-    r"\b(yes[, ]*(please )?(place|confirm|submit|proceed|book)|confirm( the)? order|place( the)? order|go ahead and (place|order)|approve)\b",
+    r"\b(yes[, ]*(please )?(place|confirm|submit|proceed|book)|confirm( the)? order|place( the)? order|go ahead and (place|order)|approve|haan[, ]*(order|confirm) kar do|order kar do|confirm kar do)\b",
     re.IGNORECASE,
 )
 
@@ -98,28 +98,29 @@ def parse_user_intent(
             cuisine = c.title()
             break
 
-    # Extract spice preference
+    # Extract spice preference (English + Hinglish)
     spice_pref: int | None = None
-    if re.search(r"\b(very spicy|extra spicy|super spicy)\b", lowered):
+    if re.search(r"\b(very spicy|extra spicy|super spicy|bahut teekha|jyada teekha)\b", lowered):
         spice_pref = 5
-    elif re.search(r"\bspicy\b", lowered):
+    elif re.search(r"\b(spicy|teekha|mirchi|masaledar|chatpata)\b", lowered):
         spice_pref = 4
-    elif re.search(r"\b(mild|less spicy|not spicy|light)\b", lowered):
+    elif re.search(r"\b(mild|less spicy|not spicy|light|kam teekha|halka)\b", lowered):
         spice_pref = 2
 
-    # Extract budget ("under 300", "below 500", "within 400")
+    # Extract budget ("under 300", "300 ke andar", "300 tak")
     budget: float | None = None
     budget_match = re.search(
-        r"\b(?:under|below|within|max|budget)\s*(?:rs\.?|inr|rupees)?\s*(\d+(?:\.\d+)?)\b",
+        r"(?:\b(?:under|below|within|max|budget)\s*(?:rs\.?|inr|rupees)?\s*(\d+(?:\.\d+)?)\b|\b(\d+(?:\.\d+)?)\s*(?:ke andar|tak|rupaye)\b)",
         lowered,
     )
     if budget_match:
-        budget = float(budget_match.group(1))
+        budget = float(budget_match.group(1) or budget_match.group(2))
 
-    # Extract ETA ("in 30 minutes", "within 25 mins")
+    # Extract ETA ("in 30 minutes", "30 minute mein")
     max_eta: int | None = None
     eta_match = re.search(
-        r"\b(?:in|within|under)\s*(\d+)\s*(?:min|mins|minutes)\b", lowered
+        r"(?:\b(?:in|within|under)\s*)?\b(\d+)\s*(?:min|mins|minute|minutes)(?:\s*mein)?\b",
+        lowered,
     )
     if eta_match:
         max_eta = int(eta_match.group(1))
@@ -129,7 +130,7 @@ def parse_user_intent(
     qty_match = re.search(r"\b(\d+)\s+(?:of|paneer|biryani|dosa|idli|items?)\b", lowered)
     if qty_match:
         quantity = int(qty_match.group(1))
-    elif "make it two" in lowered or "for two" in lowered:
+    elif any(p in lowered for p in ("make it two", "for two", "do kar do")):
         quantity = 2
 
     # Address preference

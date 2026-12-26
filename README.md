@@ -223,6 +223,11 @@ Latest observed results ([backend/evals/results/latest_report.md](backend/evals/
 | Gemini Genie Agent (SSE Streaming, Tool Trace, Guardrails) | Complete | Uses `gemini-3.5-flash-lite` via `google-genai` |
 | React + Vite Frontend (Vercel) | Complete | Live at `https://twiggy-theta.vercel.app` |
 | Automated Evaluation Framework (25 Scenarios) | Complete | `92.0%` task success, `0` safety/constraint violations |
+| Production Deployment Audit (Stage 9) | Complete | Documented in [docs/DEPLOYMENT_AUDIT.md](docs/DEPLOYMENT_AUDIT.md) |
+| Preference Memory (`user_preferences`) | Complete | Learned strictly from `DELIVERED` orders (`GET /api/auth/me/preferences`) |
+| Voice Ordering & Hinglish Support | Complete | Browser Web Speech API (`en-IN`) + Hinglish NLU & prompts |
+| Shared-Link Group Orders | Complete | `/group/:shareToken` (`POST /api/group-orders`, host-only checkout) |
+| Time-of-Day & Weather Suggestions | Complete | `GET /api/suggestions` via free Open-Meteo API + IST time fallback |
 
 ---
 
@@ -230,6 +235,6 @@ Latest observed results ([backend/evals/results/latest_report.md](backend/evals/
 
 - **Runtime AI Model:** Google Gemini (`gemini-3.5-flash-lite`, Free Tier via Google AI Studio) used inside `backend/agent/` for natural-language understanding, multi-turn conversation, and MCP tool selection.
 - **Measured Evaluation Usage (25 real scenarios):** `513,032` total tokens (`508,695` prompt, `4,337` output), `$0.00` monetary charge.
-- **Development Assistance:** Built and verified with AI coding assistance (architecture scaffolding, FastAPI/React/MCP implementation, pytest test suite, and documentation); all generated code was validated via `pytest` (`26 passed`), `vite build`, and live end-to-end evaluation runs.
+- **Development Assistance:** Built and verified with AI coding assistance (architecture scaffolding, FastAPI/React/MCP implementation, pytest test suite, and documentation); all generated code was validated via `pytest` (`32 passed`), `vite build`, and live end-to-end evaluation runs.
 
 

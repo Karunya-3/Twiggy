@@ -157,10 +157,18 @@ async def test_genie_agent_confirmation_guardrail_and_streaming_trace() -> None:
     mock_gemini = MagicMock()
     mock_gemini.generate = AsyncMock(side_effect=gemini_responses)
 
+    from contextlib import asynccontextmanager
+
     mock_tools = MagicMock()
     mock_tools.list_gemini_tools = AsyncMock(return_value=[])
 
-    async def fake_call_tool(*, token: str, tool_name: str, arguments: dict):
+    @asynccontextmanager
+    async def _fake_session(_token: str):
+        yield None
+
+    mock_tools.session = _fake_session
+
+    async def fake_call_tool(*, token: str, tool_name: str, arguments: dict, session=None):
         if tool_name == "search_restaurants":
             return {
                 "restaurants": [{"restaurant_id": "R001", "name": "Chaat Hub 1"}],

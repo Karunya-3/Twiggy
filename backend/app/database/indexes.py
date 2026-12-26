@@ -9,11 +9,13 @@ from app.database.collections import (
     CONFIRMATIONS_COLLECTION,
     CONVERSATIONS_COLLECTION,
     DISHES_COLLECTION,
+    GROUP_ORDERS_COLLECTION,
     INTENTS_COLLECTION,
     ORDER_EVENTS_COLLECTION,
     ORDERS_COLLECTION,
     RESTAURANTS_COLLECTION,
     REVOKED_TOKENS_COLLECTION,
+    USER_PREFERENCES_COLLECTION,
     USERS_COLLECTION,
 )
 
@@ -96,6 +98,17 @@ def get_index_specs() -> dict[str, list[IndexModel]]:
                 expireAfterSeconds=0,
                 name="ttl_revoked_tokens_expires_at",
             ),
+        ],
+        USER_PREFERENCES_COLLECTION: [
+            IndexModel(
+                [("user_id", ASCENDING)],
+                unique=True,
+                name="uniq_user_preferences_user_id",
+            ),
+        ],
+        GROUP_ORDERS_COLLECTION: [
+            IndexModel([("group_id", ASCENDING)], unique=True, name="uniq_group_orders_id"),
+            IndexModel([("share_token", ASCENDING)], unique=True, name="uniq_group_orders_share_token"),
         ],
     }
 

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, ArrowLeft, CheckCircle2, Search } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, CloudSun, Plus, Search } from "lucide-react";
 import DishCard from "../components/DishCard";
 import Loading from "../components/Loading";
 import RestaurantCard from "../components/RestaurantCard";
 import { useAuth } from "../context/AuthContext";
-import { cartApi, extractErrorMessage, restaurantsApi } from "../services/api";
+import { cartApi, extractErrorMessage, restaurantsApi, suggestionsApi } from "../services/api";
 
 export default function RestaurantsPage() {
   const { user } = useAuth();
@@ -16,8 +16,16 @@ export default function RestaurantsPage() {
   const [menuDishes, setMenuDishes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [addingDishId, setAddingDishId] = useState(null);
+  const [suggestionsData, setSuggestionsData] = useState(null);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
+
+  useEffect(() => {
+    suggestionsApi
+      .get(4)
+      .then(setSuggestionsData)
+      .catch(() => {});
+  }, []);
 
   const loadRestaurants = useCallback(async () => {
     setLoading(true);
@@ -108,6 +116,28 @@ export default function RestaurantsPage() {
             </div>
           )}
 
+          {suggestionsData?.suggestions?.length > 0 && (
+            <div className="card" style={{ marginBottom: "1.25rem", background: "var(--accent-soft)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", fontWeight: 700, marginBottom: "0.5rem" }}>
+                <CloudSun size={18} className="brand-icon" />
+                <span>{suggestionsData.headline}</span>
+              </div>
+              <div className="chip-group">
+                {suggestionsData.suggestions.map((s) => (
+                  <button
+                    key={s.dish_id}
+                    type="button"
+                    className="chip"
+                    onClick={() => handleAddToCart(s.dish_id)}
+                    disabled={addingDishId === s.dish_id}
+                  >
+                    <Plus size={12} style={{ verticalAlign: "middle" }} /> {s.dish_name} (₹{s.price})
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {loading ? (
             <Loading label="Loading restaurants..." />
           ) : restaurants.length === 0 ? (
@@ -151,6 +181,28 @@ export default function RestaurantsPage() {
           {error && (
             <div className="alert alert-error" style={{ marginBottom: "1rem" }}>
               <AlertCircle size={18} /> <span>{error}</span>
+            </div>
+          )}
+
+          {suggestionsData?.suggestions?.length > 0 && (
+            <div className="card" style={{ marginBottom: "1.25rem", background: "var(--accent-soft)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", fontWeight: 700, marginBottom: "0.5rem" }}>
+                <CloudSun size={18} className="brand-icon" />
+                <span>{suggestionsData.headline}</span>
+              </div>
+              <div className="chip-group">
+                {suggestionsData.suggestions.map((s) => (
+                  <button
+                    key={s.dish_id}
+                    type="button"
+                    className="chip"
+                    onClick={() => handleAddToCart(s.dish_id)}
+                    disabled={addingDishId === s.dish_id}
+                  >
+                    <Plus size={12} style={{ verticalAlign: "middle" }} /> {s.dish_name} (₹{s.price})
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 

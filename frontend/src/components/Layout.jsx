@@ -8,6 +8,7 @@ import {
   PlusCircle,
   Store,
   User,
+  Users,
   UtensilsCrossed,
   X,
 } from "lucide-react";
@@ -81,6 +82,13 @@ export default function Layout({
             onClick={() => setSidebarOpen(false)}
           >
             <Package size={17} /> My Orders
+          </NavLink>
+          <NavLink
+            to="/group"
+            className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <Users size={17} /> Group Orders
           </NavLink>
           <NavLink
             to="/profile"

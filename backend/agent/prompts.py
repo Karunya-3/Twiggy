@@ -10,6 +10,7 @@ def build_system_prompt(
     *,
     conversation_summary: str = "",
     active_confirmation_id: str | None = None,
+    learned_preferences: dict[str, Any] | None = None,
 ) -> str:
     """Build the system instruction for Genie.
 
@@ -45,7 +46,26 @@ STRICT SAFETY & TOOL RULES:
    - Current active confirmation_id: {active_confirmation_id or 'none'}.
 6. Do not call tools unnecessarily. If a tool returns an error, explain it honestly without pretending it succeeded.
 7. BUDGET & CART DISCIPLINE: If the user specifies a budget (e.g., "under 350"), never add multiple dishes whose combined total exceeds that budget. After calling add_to_cart once or viewing the cart, stop and present the option to the user rather than adding extra items.
+8. HINGLISH SUPPORT: Understand Hinglish queries (e.g., "teekha", "kam teekha", "sasta", "300 ke andar", "order kar do"). If the user writes in Hinglish, you may reply in friendly Hinglish while keeping all safety, allergen, and confirmation rules unchanged.
 """
     if conversation_summary:
         prompt += f"\nEARLIER CONVERSATION SUMMARY:\n{conversation_summary}\n"
+    if learned_preferences and learned_preferences.get("total_completed_orders", 0) > 0:
+        fav_dishes = ", ".join(
+            d["dish_name"] for d in (learned_preferences.get("frequently_ordered_dishes") or [])[:3]
+        )
+        fav_rests = ", ".join(
+            r["restaurant_name"] for r in (learned_preferences.get("favourite_restaurants") or [])[:3]
+        )
+        cuisines = ", ".join(
+            list((learned_preferences.get("cuisine_preferences") or {}).keys())[:3]
+        )
+        prompt += (
+            "\nLEARNED PREFERENCE MEMORY (OPTIONAL PERSONALIZATION — NEVER OVERRIDE SAFETY):\n"
+            f"- Completed Orders: {learned_preferences['total_completed_orders']}\n"
+            f"- Frequently Ordered Dishes: {fav_dishes or 'none'}\n"
+            f"- Favourite Restaurants: {fav_rests or 'none'}\n"
+            f"- Preferred Cuisines: {cuisines or 'none'}\n"
+            f"- Typical Budget: INR {learned_preferences.get('typical_order_budget', 0)}\n"
+        )
     return prompt

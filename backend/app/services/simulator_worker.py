@@ -7,7 +7,10 @@ import logging
 
 from app.database.connection import get_database
 from app.repositories.order_repo import OrderRepository
+from app.repositories.preference_repo import PreferenceRepository
+from app.repositories.restaurant_repo import RestaurantRepository
 from app.services.order_simulator import OrderSimulator
+from app.services.preference_service import PreferenceService
 
 logger = logging.getLogger(__name__)
 _active_tasks: set[asyncio.Task[str]] = set()
@@ -21,7 +24,10 @@ def schedule_order_simulation(order_id: str) -> None:
         logger.debug("Skipping background simulation for %s (DB not initialized)", order_id)
         return
 
-    simulator = OrderSimulator(OrderRepository(db))
+    pref_service = PreferenceService(
+        PreferenceRepository(db), RestaurantRepository(db)
+    )
+    simulator = OrderSimulator(OrderRepository(db), preference_service=pref_service)
 
     async def _run() -> str:
         try:

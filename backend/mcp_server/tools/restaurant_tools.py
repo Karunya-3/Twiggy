@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Annotated, Any
 
 from mcp.server.mcpserver import Context, MCPServer
@@ -100,41 +101,49 @@ def register_restaurant_tools(mcp: MCPServer) -> None:
         veg_type_param = "veg" if diet in {"veg", "jain"} else None
         jain_param = True if diet == "jain" else None
 
-        results: list[SearchRestaurantItem] = []
-        for r in data.get("items", []):
-            matching_dishes: list[MatchingDishSummary] = []
-            if need_dish_preview and r.get("is_open"):
-                try:
-                    menu = await client.request(
-                        "GET",
-                        f"/api/restaurants/{r['id']}/menu",
-                        token=user.token,
-                        params={
-                            "veg_type": veg_type_param,
-                            "jain_friendly": jain_param,
-                            "max_price": max_price,
-                            "max_spice": spice_level,
-                            "available_only": True,
-                            "limit": 5,
-                        },
-                    )
-                    for d in menu.get("items", []):
-                        if d.get("safe_for_user") is False:
-                            continue
-                        matching_dishes.append(
-                            MatchingDishSummary(
-                                id=d["id"],
-                                name=d["name"],
-                                price=float(d["price"]),
-                                veg_type=d["veg_type"],
-                                jain_friendly=bool(d["jain_friendly"]),
-                                spice_level=int(d["spice_level"]),
-                                allergen_status=d["allergen_status"],
-                            )
+        async def _fetch_matching_dishes(rest: dict[str, Any]) -> list[MatchingDishSummary]:
+            if not need_dish_preview or not rest.get("is_open"):
+                return []
+            try:
+                menu = await client.request(
+                    "GET",
+                    f"/api/restaurants/{rest['id']}/menu",
+                    token=user.token,
+                    params={
+                        "veg_type": veg_type_param,
+                        "jain_friendly": jain_param,
+                        "max_price": max_price,
+                        "max_spice": spice_level,
+                        "available_only": True,
+                        "limit": 5,
+                    },
+                )
+                matched: list[MatchingDishSummary] = []
+                for d in menu.get("items", []):
+                    if d.get("safe_for_user") is False:
+                        continue
+                    matched.append(
+                        MatchingDishSummary(
+                            id=d["id"],
+                            name=d["name"],
+                            price=float(d["price"]),
+                            veg_type=d["veg_type"],
+                            jain_friendly=bool(d["jain_friendly"]),
+                            spice_level=int(d["spice_level"]),
+                            allergen_status=d["allergen_status"],
                         )
-                except BackendAPIError:
-                    matching_dishes = []
+                    )
+                return matched
+            except BackendAPIError:
+                return []
 
+        raw_restaurants = data.get("items", [])
+        dish_lists = await asyncio.gather(
+            *(_fetch_matching_dishes(r) for r in raw_restaurants)
+        )
+
+        results: list[SearchRestaurantItem] = []
+        for r, matching_dishes in zip(raw_restaurants, dish_lists):
             eta_info = r.get("estimated_eta") or {}
             results.append(
                 SearchRestaurantItem(

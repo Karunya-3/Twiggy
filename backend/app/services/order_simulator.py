@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 
 from app.core.config import get_settings
 from app.repositories.order_repo import OrderRepository
+from app.services.preference_service import PreferenceService
 
 SIMULATION_TRANSITIONS: tuple[tuple[str, str, str], ...] = (
     ("PLACED", "ACCEPTED", "Restaurant accepted the order."),
@@ -19,8 +20,13 @@ SIMULATION_TRANSITIONS: tuple[tuple[str, str, str], ...] = (
 class OrderSimulator:
     """Advances an order through lifecycle stages idempotently."""
 
-    def __init__(self, order_repo: OrderRepository) -> None:
+    def __init__(
+        self,
+        order_repo: OrderRepository,
+        preference_service: PreferenceService | None = None,
+    ) -> None:
         self.order_repo = order_repo
+        self.preference_service = preference_service
 
     async def advance_once(
         self, order_id: str, expected_from: str, to_status: str, message: str
@@ -36,6 +42,8 @@ class OrderSimulator:
         if updated is None:
             return False
         await self.order_repo.add_event(order_id, to_status, message, now)
+        if to_status == "DELIVERED" and self.preference_service is not None:
+            await self.preference_service.record_delivered_order(updated)
         return True
 
     async def simulate_order(

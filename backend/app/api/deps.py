@@ -15,6 +15,7 @@ from app.database.connection import get_database
 from app.repositories.cart_repo import CartRepository
 from app.repositories.confirmation_repo import ConfirmationRepository
 from app.repositories.order_repo import OrderRepository
+from app.repositories.preference_repo import PreferenceRepository
 from app.repositories.restaurant_repo import RestaurantRepository
 from app.repositories.token_repo import TokenRepository
 from app.repositories.user_repo import UserRepository
@@ -22,6 +23,7 @@ from app.services.auth_service import AuthService
 from app.services.cart_service import CartService
 from app.services.confirmation_service import ConfirmationService
 from app.services.order_service import OrderService
+from app.services.preference_service import PreferenceService
 from app.services.restaurant_service import RestaurantService
 
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -136,3 +138,7 @@ def get_order_service(db: AsyncDatabase = Depends(get_db)) -> OrderService:
     rest_repo = RestaurantRepository(db)
     conf_service = ConfirmationService(ConfirmationRepository(db), cart_repo, rest_repo)
     return OrderService(OrderRepository(db), cart_repo, rest_repo, conf_service)
+
+
+def get_preference_service(db: AsyncDatabase = Depends(get_db)) -> PreferenceService:
+    return PreferenceService(PreferenceRepository(db), RestaurantRepository(db))

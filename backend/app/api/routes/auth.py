@@ -7,7 +7,9 @@ from app.api.deps import (
     get_auth_context,
     get_auth_service,
     get_current_user,
+    get_preference_service,
 )
+from app.services.preference_service import PreferenceService
 from app.core.config import get_settings
 from app.schemas.auth import (
     LoginRequest,
@@ -90,3 +92,12 @@ async def update_me(
     service: AuthService = Depends(get_auth_service),
 ) -> UserProfileResponse:
     return await service.update_profile(user["user_id"], payload)
+
+
+@router.get("/me/preferences")
+async def get_my_preferences(
+    user: dict = Depends(get_current_user),
+    pref_service: PreferenceService = Depends(get_preference_service),
+) -> dict:
+    """Return learned preferences derived strictly from completed DELIVERED orders."""
+    return await pref_service.get_preferences(user["user_id"])

@@ -64,6 +64,19 @@ export const ordersApi = {
   cancel: (orderId) => apiClient.post(`/api/orders/${orderId}/cancel`).then((r) => r.data),
 };
 
+export const groupOrdersApi = {
+  create: (title) => apiClient.post("/api/group-orders", { title }).then((r) => r.data),
+  get: (shareToken) => apiClient.get(`/api/group-orders/${shareToken}`).then((r) => r.data),
+  addItem: (shareToken, payload) =>
+    apiClient.post(`/api/group-orders/${shareToken}/items`, payload).then((r) => r.data),
+  checkout: (shareToken) =>
+    apiClient.post(`/api/group-orders/${shareToken}/checkout`).then((r) => r.data),
+};
+
+export const suggestionsApi = {
+  get: (limit = 6) => apiClient.get("/api/suggestions", { params: { limit } }).then((r) => r.data),
+};
+
 export const agentApi = {
   listConversations: () =>
     apiClient.get("/api/agent/conversations").then((r) => r.data),

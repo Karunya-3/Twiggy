@@ -162,6 +162,8 @@ flowchart LR
 | `tests/test_commerce_api.py` | Unauthorized `401` blocks, register/login/logout token revocation, eval token isolation & production gate, ETA calculation, diet/allergen/closed-restaurant/negative-price/quantity rejections, multi-item cart, confirmation invalidation/expiry/replay, cross-user order isolation, delivered cancellation block, and simulator idempotency. |
 | `tests/test_mcp_server.py` | Streamable HTTP `/mcp` auth rejection, `/api/eval/token` compatibility, discovery of all 8 tools (verifying no `user_id` arg), full order flow, confirmation reuse block, and cross-user isolation. |
 | `tests/test_genie_agent.py` | Intent parsing & profile precedence, secret redaction, conversation compaction & ownership, daily quota stop, confirmation guardrail, and `/api/agent/chat` SSE streaming. |
+| `tests/test_preference_memory.py` | Unique `user_preferences` index, `DELIVERED`-only extraction, idempotency, and `GET /api/auth/me/preferences`. |
+| `tests/test_bonus_features.py` | Hinglish NLU parsing, shared-link group orders (friend add + host checkout), and time/weather suggestions. |
 
 ---
 
@@ -209,4 +211,5 @@ flowchart LR
 | `docs/dataset_inspection_report.json` | Machine-readable output from `inspect_dataset.py`. |
 | `docs/IMPORT_REPORT.md` | Live MongoDB Atlas import report (`120` restaurants, `3,000` dishes, `40` intents). |
 | `docs/MCP_SERVER.md` | Guide for running the MCP server and connecting via MCP Inspector. |
+| `docs/DEPLOYMENT_AUDIT.md` | Live Stage 9 audit of Vercel, Render API, Render MCP, and MongoDB Atlas. |
 | `docs/PROJECT_ARCHITECTURE_AND_FILE_GUIDE.md` | This complete architecture and file-by-file technical reference. |

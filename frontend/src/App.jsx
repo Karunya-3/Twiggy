@@ -4,6 +4,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import Layout from "./components/Layout";
 import { AuthProvider, ProtectedRoute, useAuth } from "./context/AuthContext";
 import GenieDashboardPage from "./pages/GenieDashboardPage";
+import GroupOrderPage from "./pages/GroupOrderPage";
 import LoginPage from "./pages/LoginPage";
 import OrdersPage from "./pages/OrdersPage";
 import ProfilePage from "./pages/ProfilePage";
@@ -66,6 +67,8 @@ function AuthenticatedRoutes() {
         />
         <Route path="/restaurants" element={<RestaurantsPage />} />
         <Route path="/orders" element={<OrdersPage />} />
+        <Route path="/group" element={<GroupOrderPage />} />
+        <Route path="/group/:shareToken" element={<GroupOrderPage />} />
         <Route path="/profile" element={<ProfilePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

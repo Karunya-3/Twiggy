@@ -19,6 +19,9 @@ from agent.intent_parser import parse_user_intent
 from agent.prompts import build_system_prompt
 from agent.response_formatter import make_event
 from agent.tool_executor import MCPToolExecutor
+from app.repositories.preference_repo import PreferenceRepository
+from app.repositories.restaurant_repo import RestaurantRepository
+from app.services.preference_service import PreferenceService
 
 MAX_TOOL_STEPS = 8
 
@@ -95,17 +98,57 @@ class GenieAgent:
             return
 
         try:
-            gemini_tools = await self.tools.list_gemini_tools(token)
+            async with self.tools.session(token) as mcp_session:
+                gemini_tools = await self.tools.list_gemini_tools(
+                    token, session=mcp_session
+                )
+                async for evt in self._run_tool_loop(
+                    user=user,
+                    token=token,
+                    user_message=user_message,
+                    cid=cid,
+                    conv=conv,
+                    context=context,
+                    parsed=parsed,
+                    gemini_tools=gemini_tools,
+                    mcp_session=mcp_session,
+                ):
+                    yield evt
         except Exception as exc:
             msg = "Unable to connect to the ordering tools right now. Please try again."
             yield make_event("tool_call_failed", {"tool": "list_tools", "error": str(exc)})
             yield make_event("assistant_chunk", {"conversation_id": cid, "text": msg})
-            return
+
+    async def _run_tool_loop(
+        self,
+        *,
+        user: dict[str, Any],
+        token: str,
+        user_message: str,
+        cid: str,
+        conv: dict[str, Any],
+        context: dict[str, Any],
+        parsed: Any,
+        gemini_tools: list[types.Tool],
+        mcp_session: Any,
+    ) -> AsyncIterator[dict[str, Any]]:
+        user_id = user["user_id"]
+
+        learned_prefs: dict[str, Any] | None = None
+        db = getattr(self.conversations.col, "database", None)
+        if db is not None:
+            try:
+                learned_prefs = await PreferenceService(
+                    PreferenceRepository(db), RestaurantRepository(db)
+                ).get_preferences(user_id)
+            except Exception:
+                learned_prefs = None
 
         system_instruction = build_system_prompt(
             user,
             conversation_summary=conv.get("summary", ""),
             active_confirmation_id=context.get("active_confirmation_id"),
+            learned_preferences=learned_prefs,
         )
         contents = _build_gemini_history(conv.get("messages", []), user_message)
         recorded_messages: list[dict[str, Any]] = [
@@ -189,7 +232,10 @@ class GenieAgent:
 
                 try:
                     result = await self.tools.call_tool(
-                        token=token, tool_name=fn_name, arguments=fn_args
+                        token=token,
+                        tool_name=fn_name,
+                        arguments=fn_args,
+                        session=mcp_session,
                     )
                 except Exception as exc:
                     result = {"error": str(exc)}

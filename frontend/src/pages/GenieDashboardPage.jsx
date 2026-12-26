@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ShoppingBag } from "lucide-react";
+import { ShoppingBag, Volume2, VolumeX } from "lucide-react";
 import CartPanel from "../components/CartPanel";
 import ChatWindow from "../components/ChatWindow";
 import { useAuth } from "../context/AuthContext";
@@ -26,6 +26,29 @@ export default function GenieDashboardPage({
   const [previewLoading, setPreviewLoading] = useState(false);
   const [confirmingOrder, setConfirmingOrder] = useState(false);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [voiceReplyEnabled, setVoiceReplyEnabled] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== "undefined" && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  const speakText = useCallback(
+    (rawText) => {
+      if (!voiceReplyEnabled || typeof window === "undefined" || !window.speechSynthesis || !rawText) {
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const plain = String(rawText).replace(/\*\*/g, "");
+      const utterance = new SpeechSynthesisUtterance(plain);
+      utterance.lang = "en-IN";
+      window.speechSynthesis.speak(utterance);
+    },
+    [voiceReplyEnabled]
+  );
 
   const loadCart = useCallback(async () => {
     try {
@@ -83,6 +106,7 @@ export default function GenieDashboardPage({
     setStreaming(true);
 
     let activeCid = conversationId;
+    let assistantReplyText = "";
     try {
       await agentApi.streamChat({
         message: text,
@@ -151,7 +175,9 @@ export default function GenieDashboardPage({
               last.previewConsumed = true;
               loadCart();
             } else if (type === "assistant_chunk") {
-              last.content = (last.content || "") + (data.text || "");
+              const chunk = data.text || "";
+              assistantReplyText += chunk;
+              last.content = (last.content || "") + chunk;
             }
 
             copy[copy.length - 1] = last;
@@ -161,6 +187,7 @@ export default function GenieDashboardPage({
       });
       await loadCart();
       onConversationCreated?.(activeCid);
+      speakText(assistantReplyText);
     } catch (err) {
       setChatError(extractErrorMessage(err, "Unable to reach Genie."));
     } finally {
@@ -267,9 +294,24 @@ export default function GenieDashboardPage({
         style={{
           display: "flex",
           justifyContent: "flex-end",
+          gap: "0.5rem",
           padding: "0.5rem 1.25rem 0",
         }}
       >
+        <button
+          type="button"
+          className={`btn btn-sm ${voiceReplyEnabled ? "" : "btn-secondary"}`}
+          onClick={() => {
+            if (voiceReplyEnabled && window.speechSynthesis) {
+              window.speechSynthesis.cancel();
+            }
+            setVoiceReplyEnabled((v) => !v);
+          }}
+          title="Toggle spoken Genie replies"
+        >
+          {voiceReplyEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+          {voiceReplyEnabled ? "Voice On" : "Voice Off"}
+        </button>
         <button
           type="button"
           className="btn btn-secondary btn-sm mobile-cart-toggle"

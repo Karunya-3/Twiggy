@@ -45,6 +45,7 @@ export default function GenieDashboardPage({
       const plain = String(rawText).replace(/\*\*/g, "");
       const utterance = new SpeechSynthesisUtterance(plain);
       utterance.lang = "en-IN";
+      utterance.rate = 1.2;
       window.speechSynthesis.speak(utterance);
     },
     [voiceReplyEnabled]

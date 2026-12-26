@@ -17,11 +17,13 @@ export const apiClient = axios.create({
 });
 
 export function extractErrorMessage(err, fallback = "Something went wrong.") {
+  if (Array.isArray(err?.response?.data?.errors) && err.response.data.errors.length > 0) {
+    return err.response.data.errors
+      .map((e) => String(e.msg || "Invalid input").replace(/^Value error,\s*/i, ""))
+      .join("; ");
+  }
   const detail = err?.response?.data?.detail;
   if (typeof detail === "string") return detail;
-  if (Array.isArray(err?.response?.data?.errors) && err.response.data.errors.length > 0) {
-    return err.response.data.errors.map((e) => e.msg || "Invalid input").join("; ");
-  }
   return err?.message || fallback;
 }
 

@@ -65,12 +65,40 @@ export default function RegisterPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    if (!form.name.trim()) {
+      setError("Full Name is required.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      setError("Please enter a valid email address.");
+      return;
+    }
     if (form.password !== form.confirmPassword) {
       setError("Passwords do not match.");
       return;
     }
     if (form.password.length < 8) {
       setError("Password must be at least 8 characters long.");
+      return;
+    }
+    if (!/[a-z]/.test(form.password)) {
+      setError("Password must contain at least one lowercase letter.");
+      return;
+    }
+    if (!/[A-Z]/.test(form.password)) {
+      setError("Password must contain at least one uppercase letter.");
+      return;
+    }
+    if (!/[0-9]/.test(form.password)) {
+      setError("Password must contain at least one digit.");
+      return;
+    }
+    if (!form.city.trim()) {
+      setError("City is required.");
+      return;
+    }
+    if (form.default_budget !== "" && (Number.isNaN(Number(form.default_budget)) || Number(form.default_budget) < 0)) {
+      setError("Default budget must be 0 or greater.");
       return;
     }
 

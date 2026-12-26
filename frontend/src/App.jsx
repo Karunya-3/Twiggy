@@ -14,21 +14,28 @@ import { agentApi } from "./services/api";
 
 function AuthenticatedRoutes() {
   const { user } = useAuth();
+  const userId = user?.user_id || null;
   const [conversations, setConversations] = useState([]);
   const [activeCid, setActiveCid] = useState(null);
   const [reloadTrigger, setReloadTrigger] = useState(0);
 
   const loadConversations = useCallback(async () => {
-    if (!user) return;
+    if (!userId) {
+      setConversations([]);
+      setActiveCid(null);
+      return;
+    }
     try {
       const data = await agentApi.listConversations();
       setConversations(data.items || []);
     } catch {
-      // ignore
+      setConversations([]);
     }
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
+    setConversations([]);
+    setActiveCid(null);
     loadConversations();
   }, [loadConversations]);
 
@@ -38,6 +45,7 @@ function AuthenticatedRoutes() {
         element={
           <ProtectedRoute>
             <Layout
+              key={userId || "anon"}
               conversations={conversations}
               activeConversationId={activeCid}
               onSelectConversation={(cid) => {

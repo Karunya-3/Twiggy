@@ -115,8 +115,19 @@ class GenieAgent:
                 ):
                     yield evt
         except Exception as exc:
+            sub = getattr(exc, "exceptions", None)
+            detail = "; ".join(f"{type(e).__name__}: {e}" for e in sub) if sub else str(exc)
             msg = "Unable to connect to the ordering tools right now. Please try again."
-            yield make_event("tool_call_failed", {"tool": "list_tools", "error": str(exc)})
+            now = datetime.now(timezone.utc)
+            await self.conversations.append_entries(
+                user_id=user_id,
+                conversation_id=cid,
+                new_messages=[
+                    {"role": "user", "content": user_message, "timestamp": now},
+                    {"role": "assistant", "content": msg, "timestamp": now},
+                ],
+            )
+            yield make_event("tool_call_failed", {"tool": "list_tools", "error": detail})
             yield make_event("assistant_chunk", {"conversation_id": cid, "text": msg})
 
     async def _run_tool_loop(

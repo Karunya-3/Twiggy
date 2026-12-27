@@ -71,7 +71,7 @@ class MCPToolExecutor:
             return self.http_client_factory(token)
         return httpx.AsyncClient(
             headers={"Authorization": f"Bearer {token}"},
-            timeout=20.0,
+            timeout=httpx.Timeout(65.0, connect=20.0),
         )
 
     @asynccontextmanager

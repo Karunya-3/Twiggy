@@ -73,6 +73,7 @@ function AuthenticatedRoutes() {
                 if (cid) setActiveCid(cid);
                 loadConversations();
               }}
+              onConversationUpdated={loadConversations}
             />
           }
         />

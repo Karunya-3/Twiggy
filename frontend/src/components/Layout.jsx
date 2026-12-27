@@ -107,8 +107,14 @@ export default function Layout({
             </span>
           ) : (
             conversations.map((c) => {
-              const firstUserMsg = (c.messages || []).find((m) => m.role === "user");
-              const label = firstUserMsg?.content?.slice(0, 32) || c.conversation_id;
+              const firstUserMsg = (c.messages || []).find((m) => m.role === "user" && m.content);
+              const firstAssistantMsg = (c.messages || []).find(
+                (m) => m.role === "assistant" && m.content
+              );
+              const label =
+                firstUserMsg?.content?.trim().slice(0, 32) ||
+                firstAssistantMsg?.content?.trim().slice(0, 32) ||
+                "New conversation";
               return (
                 <button
                   key={c.conversation_id}

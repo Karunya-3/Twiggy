@@ -24,6 +24,7 @@ export default function GenieDashboardPage({
   conversationId,
   initialConversation,
   onConversationCreated,
+  onConversationUpdated,
   reloadTrigger,
 }) {
   const { user } = useAuth();
@@ -213,6 +214,7 @@ export default function GenieDashboardPage({
       setChatError(extractErrorMessage(err, "Unable to reach Genie."));
     } finally {
       setStreaming(false);
+      onConversationUpdated?.();
     }
   };
 

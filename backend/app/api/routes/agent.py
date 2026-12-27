@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import secrets
+import time
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from pymongo.asynchronous.database import AsyncDatabase
@@ -18,6 +20,19 @@ from agent.tool_executor import MCPToolExecutor
 from app.api.deps import AuthenticatedContext, get_auth_context, get_db
 
 router = APIRouter(prefix="/api/agent", tags=["agent"])
+
+_CHAT_JOBS: dict[str, dict[str, Any]] = {}
+_JOB_TTL_SECONDS = 600.0
+
+
+def _cleanup_expired_jobs() -> None:
+    now = time.monotonic()
+    expired = [
+        jid for jid, job in _CHAT_JOBS.items()
+        if now - job["created_at"] > _JOB_TTL_SECONDS
+    ]
+    for jid in expired:
+        _CHAT_JOBS.pop(jid, None)
 
 
 class ChatRequest(BaseModel):
@@ -82,6 +97,64 @@ async def chat_stream(
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.post("/chat/start")
+async def chat_start(
+    payload: ChatRequest,
+    ctx: AuthenticatedContext = Depends(get_auth_context),
+    agent: GenieAgent = Depends(get_genie_agent),
+) -> dict[str, str]:
+    """Start an async Genie turn and return a job_id for short-poll streaming."""
+    _cleanup_expired_jobs()
+    job_id = f"job_{secrets.token_urlsafe(12)}"
+    job: dict[str, Any] = {
+        "user_id": ctx.user["user_id"],
+        "events": [],
+        "done": False,
+        "error": None,
+        "created_at": time.monotonic(),
+    }
+    _CHAT_JOBS[job_id] = job
+
+    async def _runner() -> None:
+        try:
+            async for event in agent.run_turn_stream(
+                user=ctx.user,
+                token=ctx.token,
+                user_message=payload.message,
+                conversation_id=payload.conversation_id,
+            ):
+                job["events"].append(event)
+        except Exception as exc:
+            job["error"] = str(exc)
+        finally:
+            job["done"] = True
+
+    asyncio.create_task(_runner())
+    return {"job_id": job_id}
+
+
+@router.get("/chat/jobs/{job_id}")
+async def chat_job_status(
+    job_id: str,
+    after: int = Query(default=0, ge=0),
+    ctx: AuthenticatedContext = Depends(get_auth_context),
+) -> dict[str, Any]:
+    """Poll incremental events for an owned Genie chat job."""
+    job = _CHAT_JOBS.get(job_id)
+    if job is None or job["user_id"] != ctx.user["user_id"]:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Chat job not found.",
+        )
+    events = job["events"][after:]
+    return {
+        "events": events,
+        "next_index": after + len(events),
+        "done": job["done"],
+        "error": job["error"],
+    }
 
 
 @router.get("/conversations")

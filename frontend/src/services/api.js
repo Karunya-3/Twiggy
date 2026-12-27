@@ -86,9 +86,63 @@ export const agentApi = {
     apiClient.get(`/api/agent/conversations/${id}`).then((r) => r.data),
 
   /**
-   * Stream SSE events from POST /api/agent/chat using HttpOnly cookies.
+   * Stream Genie agent events via short-poll job endpoints (proxy-safe) with SSE fallback.
    */
   async streamChat({ message, conversationId, onEvent, signal }) {
+    const startResp = await fetch(`${API_BASE_URL}/api/agent/chat/start`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message,
+        conversation_id: conversationId || null,
+      }),
+      signal,
+    });
+
+    if (startResp.ok) {
+      const { job_id: jobId } = await startResp.json();
+      let after = 0;
+      while (true) {
+        if (signal?.aborted) return;
+        const pollResp = await fetch(
+          `${API_BASE_URL}/api/agent/chat/jobs/${encodeURIComponent(jobId)}?after=${after}`,
+          { credentials: "include", signal }
+        );
+        if (!pollResp.ok) {
+          let detail = `Request failed (${pollResp.status})`;
+          try {
+            const json = await pollResp.json();
+            if (json?.detail) detail = json.detail;
+          } catch {
+            // ignore
+          }
+          throw new Error(detail);
+        }
+        const data = await pollResp.json();
+        for (const evt of data.events || []) {
+          onEvent(evt);
+        }
+        after = data.next_index ?? after + (data.events?.length || 0);
+        if (data.error) {
+          throw new Error(data.error);
+        }
+        if (data.done) return;
+        await new Promise((r) => setTimeout(r, 400));
+      }
+    }
+
+    if (startResp.status !== 404) {
+      let detail = `Request failed (${startResp.status})`;
+      try {
+        const json = await startResp.json();
+        if (json?.detail) detail = json.detail;
+      } catch {
+        // ignore parse failure
+      }
+      throw new Error(detail);
+    }
+
     const response = await fetch(`${API_BASE_URL}/api/agent/chat`, {
       method: "POST",
       credentials: "include",

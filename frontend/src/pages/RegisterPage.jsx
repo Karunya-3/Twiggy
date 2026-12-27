@@ -8,6 +8,15 @@ const DIETS = ["veg", "jain", "eggetarian", "nonveg"];
 const ALLERGENS = ["peanut", "dairy", "gluten", "soy", "shellfish", "egg", "tree_nut"];
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
 
+function getPasswordIssues(password) {
+  const issues = [];
+  if (password.length < 8) issues.push("at least 8 characters");
+  if (!/[a-z]/.test(password)) issues.push("one lowercase letter (a-z)");
+  if (!/[A-Z]/.test(password)) issues.push("one uppercase letter (A-Z)");
+  if (!/[0-9]/.test(password)) issues.push("one number (0-9)");
+  return issues;
+}
+
 export default function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
@@ -62,6 +71,9 @@ export default function RegisterPage() {
     }));
   };
 
+  const passwordIssues = getPasswordIssues(form.password);
+  const passwordsMismatch = Boolean(form.confirmPassword) && form.password !== form.confirmPassword;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -73,24 +85,12 @@ export default function RegisterPage() {
       setError("Please enter a valid email address.");
       return;
     }
+    if (passwordIssues.length > 0) {
+      setError(`Password must include: ${passwordIssues.join(", ")}.`);
+      return;
+    }
     if (form.password !== form.confirmPassword) {
       setError("Passwords do not match.");
-      return;
-    }
-    if (form.password.length < 8) {
-      setError("Password must be at least 8 characters long.");
-      return;
-    }
-    if (!/[a-z]/.test(form.password)) {
-      setError("Password must contain at least one lowercase letter.");
-      return;
-    }
-    if (!/[A-Z]/.test(form.password)) {
-      setError("Password must contain at least one uppercase letter.");
-      return;
-    }
-    if (!/[0-9]/.test(form.password)) {
-      setError("Password must contain at least one digit.");
       return;
     }
     if (!form.city.trim()) {
@@ -179,6 +179,11 @@ export default function RegisterPage() {
                 placeholder="8+ chars, upper, lower, digit"
                 required
               />
+              {form.password && passwordIssues.length > 0 && (
+                <span style={{ color: "var(--error)", fontSize: "0.8rem", marginTop: "0.25rem" }}>
+                  Missing: {passwordIssues.join(", ")}.
+                </span>
+              )}
             </div>
             <div className="field">
               <label htmlFor="reg-confirm">Confirm Password</label>
@@ -190,6 +195,11 @@ export default function RegisterPage() {
                 onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
                 required
               />
+              {passwordsMismatch && (
+                <span style={{ color: "var(--error)", fontSize: "0.8rem", marginTop: "0.25rem" }}>
+                  Passwords do not match.
+                </span>
+              )}
             </div>
           </div>
 

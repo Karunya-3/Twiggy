@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -44,15 +45,43 @@ async def chat_stream(
     # Even cleaner: let's add token to AuthenticatedContext in deps.py, or pass empty?
     # Wait: MCPToolExecutor needs the user's Bearer token! Let's add `token: str` to AuthenticatedContext.
     async def event_generator():
-        async for event in agent.run_turn_stream(
-            user=ctx.user,
-            token=ctx.token,
-            user_message=payload.message,
-            conversation_id=payload.conversation_id,
-        ):
-            yield format_sse_event(event)
+        queue: asyncio.Queue[str | None] = asyncio.Queue()
 
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+        async def _pump() -> None:
+            try:
+                async for event in agent.run_turn_stream(
+                    user=ctx.user,
+                    token=ctx.token,
+                    user_message=payload.message,
+                    conversation_id=payload.conversation_id,
+                ):
+                    await queue.put(format_sse_event(event))
+            finally:
+                await queue.put(None)
+
+        task = asyncio.create_task(_pump())
+        try:
+            while True:
+                try:
+                    chunk = await asyncio.wait_for(queue.get(), timeout=5.0)
+                except asyncio.TimeoutError:
+                    yield ": keep-alive\n\n"
+                    continue
+                if chunk is None:
+                    break
+                yield chunk
+        finally:
+            if not task.done():
+                task.cancel()
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.get("/conversations")

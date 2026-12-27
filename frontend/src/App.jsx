@@ -65,6 +65,9 @@ function AuthenticatedRoutes() {
           element={
             <GenieDashboardPage
               conversationId={activeCid}
+              initialConversation={
+                conversations.find((c) => c.conversation_id === activeCid) || null
+              }
               reloadTrigger={reloadTrigger}
               onConversationCreated={(cid) => {
                 if (cid) setActiveCid(cid);

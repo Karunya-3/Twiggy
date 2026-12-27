@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ShoppingBag, Volume2, VolumeX } from "lucide-react";
 import CartPanel from "../components/CartPanel";
 import ChatWindow from "../components/ChatWindow";
@@ -11,13 +11,24 @@ import {
   restaurantsApi,
 } from "../services/api";
 
+function formatConversationMessages(conv) {
+  return (conv?.messages || [])
+    .filter((m) => m.role === "user" || (m.role === "assistant" && m.content))
+    .map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
+}
+
 export default function GenieDashboardPage({
   conversationId,
+  initialConversation,
   onConversationCreated,
   reloadTrigger,
 }) {
   const { user } = useAuth();
   const [messages, setMessages] = useState([]);
+  const justCreatedCidRef = useRef(null);
   const [streaming, setStreaming] = useState(false);
   const [chatError, setChatError] = useState("");
   const [cart, setCart] = useState(null);
@@ -72,25 +83,33 @@ export default function GenieDashboardPage({
 
   useEffect(() => {
     if (!conversationId) {
+      justCreatedCidRef.current = null;
       setMessages([]);
       setChatError("");
       return;
+    }
+    if (justCreatedCidRef.current === conversationId) {
+      justCreatedCidRef.current = null;
+      return;
+    }
+    setChatError("");
+    if (initialConversation?.conversation_id === conversationId) {
+      const cached = formatConversationMessages(initialConversation);
+      if (cached.length > 0) {
+        setMessages(cached);
+      }
     }
     let active = true;
     agentApi
       .getConversation(conversationId)
       .then((conv) => {
         if (!active) return;
-        const formatted = (conv.messages || [])
-          .filter((m) => m.role === "user" || (m.role === "assistant" && m.content))
-          .map((m) => ({
-            role: m.role,
-            content: m.content,
-          }));
-        setMessages(formatted);
+        setMessages(formatConversationMessages(conv));
       })
-      .catch(() => {
-        if (active) setMessages([]);
+      .catch((err) => {
+        if (active) {
+          setChatError(extractErrorMessage(err, "Unable to load conversation."));
+        }
       });
     return () => {
       active = false;
@@ -116,6 +135,7 @@ export default function GenieDashboardPage({
           const { type, data } = evt;
           if (data?.conversation_id && !activeCid) {
             activeCid = data.conversation_id;
+            justCreatedCidRef.current = activeCid;
             onConversationCreated?.(activeCid);
           }
           const nowTime = new Date().toLocaleTimeString();
